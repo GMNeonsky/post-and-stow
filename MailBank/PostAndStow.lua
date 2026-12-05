@@ -130,7 +130,7 @@ end
 -- Original pictograms share one power-of-two atlas; inset UVs prevent edge bleed.
 local function Glyph(texture, index)
 	local x, y = index % 8 * 64, math.floor(index / 8) * 64
-	texture:SetTexture("Interface\\AddOns\\MailBank\\MailBankGlyphs")
+	texture:SetTexture("Interface\\AddOns\\MailBank\\PostAndStowGlyphs")
 	texture:SetTexCoord((x + 1) / 512, (x + 63) / 512, (y + 1) / 256, (y + 63) / 256)
 end
 

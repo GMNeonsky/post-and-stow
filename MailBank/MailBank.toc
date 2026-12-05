@@ -10,5 +10,5 @@
 ## OptionalDeps: Baganator
 
 Inventory.lua
-MailBank.lua
+PostAndStow.lua
 BulkSend.lua
