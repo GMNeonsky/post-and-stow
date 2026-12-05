@@ -47,6 +47,7 @@ queueHint:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -12, -70)
 queueHint:SetJustifyH("LEFT")
 queueHint:SetWordWrap(true)
 local status = label(panel, "", 12, -289)
+local postage = label(panel, "", 12, -311)
 local send = button(panel, "Send", 140)
 send:SetPoint("BOTTOMRIGHT", -12, 12)
 local prev = button(panel, "<", 32)
@@ -309,6 +310,18 @@ local function markBagSlot(button, overlay)
     overlay.check:SetShown(marked)
 end
 
+local function queuePostage(stackCount)
+    if stackCount == 0 then return "0c" end
+    local price = GetSendMailPrice and GetSendMailPrice()
+    if not price then return "unavailable" end
+    local attached = 0
+    for slot = 1, ATTACHMENTS_MAX_SEND or 12 do
+        if GetSendMailItem(slot) then attached = attached + 1 end
+    end
+    local total = math.floor(price * stackCount / math.max(1, attached) + 0.5)
+    return addon.MoneyText(total)
+end
+
 local function render()
     if not panel:IsVisible() then return end
     wipe(queuedSlots)
@@ -332,6 +345,7 @@ local function render()
     end
     prev:SetEnabled(page > 1)
     nextPage:SetEnabled(page*40 < #queue)
+    postage:SetText("Estimated queue postage: " .. queuePostage(#queue))
     status:SetText(pending and "Waiting for mail confirmation..." or
         string.format("%d stacks queued   /   %d letters sent", #queue, sent))
     send.label:SetText((sent > 0 and "Continue" or "Send") .. " (" .. math.min(#queue, 12) .. ")")

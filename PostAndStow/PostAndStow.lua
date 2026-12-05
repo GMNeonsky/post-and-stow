@@ -82,6 +82,7 @@ local function MoneyText(copper)
 	if copper % 100 > 0 or #parts == 0 then parts[#parts + 1] = "|cffd49b72" .. (copper % 100) .. "c|r" end
 	return table.concat(parts, " ")
 end
+addon.MoneyText = MoneyText
 
 ---------------------------------------------------------------------------
 -- WINDOW
@@ -218,6 +219,11 @@ accent:SetHeight(2)
 local title = window:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 title:SetTextColor(0.94, 0.96, 0.93)
 title:SetText("Post & Stow")
+title:SetPoint("BOTTOMLEFT", window, "TOPLEFT", 2, 5)
+title:SetShadowOffset(1, -1)
+title:SetShadowColor(0, 0, 0, 1)
+local viewTitle = window:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+viewTitle:SetPoint("TOPLEFT", 16, -13)
 local close = Control("PostAndStowClose", window, "")
 close:SetSize(24, 23)
 close:SetPoint("TOPRIGHT", -10, -10)
@@ -834,7 +840,7 @@ local function ContinueTakeAll()
 		local matches = slot and slot.itemID == takeAll
 		if slot and type(takeAll) == "table" then
 			matches = takeAll.remaining > 0 and (takeAll.allowed[slot.sig] or 0) > 0
-				and (not slot.daysLeft or slot.daysLeft > EXPIRY_DAYS)
+				and (takeAll.includeUrgent or not slot.daysLeft or slot.daysLeft > EXPIRY_DAYS)
 		end
 		if matches and not slot.cod and not slot.isGM and not slot.taking then
 			if not best or slot.mail > best.mail or (slot.mail == best.mail and slot.attach > best.attach) then
@@ -915,6 +921,13 @@ local function StartCombined(request, count)
 end
 local chooseCombined = addon.MakeConfirmation(window, "PostAndStowTakeQuantity", "Take", StartCombined, true)
 
+local confirmMatching = addon.MakeConfirmation(window, "PostAndStowConfirmMatching", "Take all", function(request)
+	if not atMailbox or not inboxLoaded or viewing or source or not window:IsShown()
+		or busy > 0 or takeAll or coinRun or MailPending() then return end
+	takeAll = request
+	ContinueTakeAll()
+end)
+
 local function OnClick(self, mouseButton)
 	local slot = self.slot
 	if not slot then return end
@@ -972,11 +985,55 @@ local function OnClick(self, mouseButton)
 		return
 	end
 	if busy > 0 or takeAll or coinRun or MailPending() then return end
-	if mouseButton == "RightButton" then takeAll = slot.itemID end
+	if mouseButton == "RightButton" then
+		if not slot.itemID or not slot.link then return end
+		local request = { remaining = 0, allowed = {}, includeUrgent = true }
+		local total = 0
+		for _, entry in ipairs(slots) do
+			if entry.itemID == slot.itemID and entry.sig and not entry.cod and not entry.isGM and not entry.taking then
+				request.allowed[entry.sig] = (request.allowed[entry.sig] or 0) + 1
+				request.remaining = request.remaining + 1
+				total = total + entry.count
+			end
+		end
+		if request.remaining > 0 then
+			confirmMatching(("Take all matching stacks of %s? %d items across %d attachments."):format(slot.link, total, request.remaining), request)
+		end
+		return
+	end
 	Take(slot)
 end
 
+local actionStrip = CreateFrame("Frame", nil, GameTooltip)
+actionStrip:Hide()
+actionStrip:EnableMouse(false)
+addon.SkinPopup(actionStrip)
+local actionText = actionStrip:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+actionText:SetPoint("TOPLEFT", 9, -6)
+actionText:SetJustifyH("LEFT")
+GameTooltip:HookScript("OnHide", function() actionStrip:Hide() end)
+actionStrip:SetScript("OnUpdate", function(self)
+	if not GameTooltip:IsOwned(self.itemOwner) then self:Hide() end
+end)
+
+local function ShowActions(owner, text)
+	GameTooltip:Show()
+	actionText:SetText(text)
+	actionStrip:SetSize(math.max(GameTooltip:GetWidth(), actionText:GetStringWidth()+18), actionText:GetStringHeight()+12)
+	actionStrip:ClearAllPoints()
+	local bottom = GameTooltip:GetBottom()
+	if bottom and bottom < actionStrip:GetHeight()+4 then
+		actionStrip:SetPoint("BOTTOMLEFT", GameTooltip, "TOPLEFT", 0, 2)
+	else
+		actionStrip:SetPoint("TOPLEFT", GameTooltip, "BOTTOMLEFT", 0, -2)
+	end
+	actionStrip:SetClampedToScreen(true)
+	actionStrip.itemOwner = owner
+	actionStrip:Show()
+end
+
 local function OnEnter(self)
+	actionStrip:Hide()
 	local slot = self.slot
 	if not slot then return end
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -991,8 +1048,8 @@ local function OnEnter(self)
 	if slot.inventory then GameTooltip:Show(); return end
 	if self.combined then
 		GameTooltip:AddLine(#self.combined .. " mail attachments", 1, 1, 1)
-		if not slot.saved then GameTooltip:AddLine("Click to take all. Shift-click to choose how many attachments.", .8, .8, .8, true) end
-		GameTooltip:Show()
+		if slot.saved then GameTooltip:Show()
+		else ShowActions(self, "|cffff9191Left-click|r   Take all grouped attachments\n|cffff9191Shift-left-click|r   Choose how many") end
 		return
 	end
 	if slot.sender then GameTooltip:AddDoubleLine("From", slot.sender, 0.6, 0.6, 0.6, 1, 1, 1) end
@@ -1007,8 +1064,10 @@ local function OnEnter(self)
 	elseif slot.saved then
 		GameTooltip:AddLine("Remembered inbox: log in with this character to take it.", 0.6, 0.6, 0.6, true)
 	else
-		GameTooltip:AddLine("Left click: take   Right click: take all of these", 0.6, 0.6, 0.6)
-		if Returnable(slot) then GameTooltip:AddLine("Ctrl-right click: return to " .. slot.sender, 0.6, 0.85, 0.8) end
+		local actions = "|cffff9191Left-click|r   Take this stack\n|cffff9191Right-click|r   Confirm taking all matching stacks"
+		if Returnable(slot) then actions = actions .. "\n|cffff9191Ctrl-right-click|r   Return to " .. slot.sender end
+		ShowActions(self, actions)
+		return
 	end
 	GameTooltip:Show()
 end
@@ -1021,7 +1080,7 @@ local function GetButton(i)
 	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	b:SetScript("OnClick", OnClick)
 	b:SetScript("OnEnter", OnEnter)
-	b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	b:SetScript("OnLeave", function() actionStrip:Hide(); GameTooltip:Hide() end)
 
 	-- red frame: the mail expires soon
 	b.expiryFrame = CreateFrame("Frame", nil, b)
@@ -1257,7 +1316,7 @@ function Refresh()
 	local layout = source and (PostAndStowDB.inventoryLayout or "category") or PostAndStowDB.viewMode
 	local mailView = layout == "mail"
 	modeButtons.mail.label:SetText(source and "Grid" or "Mail")
-	title:SetText("Post & Stow")
+	viewTitle:SetText(source == "Bags" and "Main Bags" or source or "Mail Box")
 	for kind, button in pairs(sourceButtons) do
 		local active = kind == source
 		button.returnIcon:SetShown(active)
@@ -1418,16 +1477,17 @@ nextPage:SetSize(96, 21)
 previous:SetPoint("BOTTOMLEFT", 4, 3)
 nextPage:SetPoint("BOTTOMRIGHT", -4, 3)
 
-local function HasExpiringMail(saved, now)
+local function NextMailExpiry(saved, now)
 	if not saved or not saved.time then return false end
 	local age = math.max(0, now - saved.time) / 86400
+	local soonest
 	for _, letter in ipairs(saved.letters or saved.items or {}) do
 		if letter.daysLeft then
 			local left = letter.daysLeft - age
-			if left > 0 and left <= EXPIRY_DAYS then return true end
+			if left > 0 and left <= EXPIRY_DAYS and (not soonest or left < soonest) then soonest = left end
 		end
 	end
-	return false
+	return soonest
 end
 
 local function PickerTooltip(row)
@@ -1465,7 +1525,7 @@ local function DrawPicker()
 			choices[i] = row
 		end
 		row.character = names[first + i - 1]
-		local expiring = HasExpiringMail(PostAndStowDB.chars[row.character], time())
+		local expiring = NextMailExpiry(PostAndStowDB.chars[row.character], time())
 		row.expiring:SetShown(expiring)
 		row.label:ClearAllPoints()
 		row.label:SetPoint("LEFT", 7, 0)
@@ -1531,8 +1591,7 @@ local sourceArt = {
 	Bags = {"  ####  ", " ##  ## ", "########", "#      #", "########", "#  ##  #", "#      #", " ###### "},
 	Bank = {"  ####  ", " ###### ", "########", " # ## # ", " # ## # ", " # ## # ", "########", "########"},
 }
-title:SetPoint("TOPLEFT", 16, -13)
-window:SetClampRectInsets(-30, 0, 0, 0)
+window:SetClampRectInsets(-30, 0, 30, 0)
 for i, kind in ipairs({"Bags", "Bank"}) do
 	local button = Control(nil, window, "")
 	sourceButtons[kind] = button
@@ -1679,6 +1738,7 @@ end
 ---------------------------------------------------------------------------
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
+events:RegisterEvent("PLAYER_LOGIN")
 events:RegisterEvent("MAIL_SHOW")
 events:RegisterEvent("MAIL_CLOSED")
 events:RegisterEvent("MAIL_INBOX_UPDATE")
@@ -1724,7 +1784,21 @@ events:SetScript("OnEvent", function(self, event, arg1, ...)
 		MakeTab() -- the mailbox may load before or after this addon
 		return
 	end
-	if event == "GET_ITEM_INFO_RECEIVED" then
+	if event == "PLAYER_LOGIN" then
+		print("Post & Stow: Type /ps to open the main window.")
+		local warnings, now = {}, time()
+		for character, saved in pairs(PostAndStowDB.chars) do
+			local left = NextMailExpiry(saved, now)
+			if left then warnings[#warnings + 1] = { character = character, left = left } end
+		end
+		table.sort(warnings, function(a, b)
+			if a.left == b.left then return a.character < b.character end
+			return a.left < b.left
+		end)
+		for _, warning in ipairs(warnings) do
+			print(("Post & Stow: %s has mail expiring in about %s (last mailbox check)."):format(warning.character:gsub("%-$", ""), DaysText(warning.left)))
+		end
+	elseif event == "GET_ITEM_INFO_RECEIVED" then
 		if window:IsShown() and missingInfo[arg1] and (...) then
 			GroupCells()
 			Refresh()
@@ -1791,6 +1865,7 @@ events:SetScript("OnEvent", function(self, event, arg1, ...)
 end)
 
 SLASH_POSTANDSTOW1 = "/postandstow"
+SLASH_POSTANDSTOW2 = "/ps"
 SlashCmdList.POSTANDSTOW = function(msg)
 	local command, args = strtrim(msg or ""):match("^(%S*)%s*(.*)$")
 	if command:lower() == "returns" then
