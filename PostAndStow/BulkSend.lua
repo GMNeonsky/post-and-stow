@@ -259,13 +259,70 @@ namesPanel:RegisterEvent("FRIENDLIST_UPDATE")
 namesPanel:SetScript("OnEvent", function()
     if namesPanel:IsVisible() and not choosing then rebuildContacts(); suggest() end
 end)
+local replay = button(namesPanel, "Replay tutorial", 130)
+replay:SetPoint("BOTTOMLEFT", 12, 10)
+
+do
+    local steps = {
+        {"Your mailbox", "Type /ps to open Post & Stow anywhere. Visit a mailbox to refresh your inbox or collect items."},
+        {"Taking items", "Left-click a mail stack to take it. Right-click to review and confirm taking all matching stacks. With matching stacks combined, Shift-left-click a group to choose how many attachments to take."},
+        {"Finding items on alts", "Check the box beside Search to look across characters. Open each character's bags and visit their bank to update what you can find. Use the Bags and Bank icons to browse their saved items."},
+        {"Bulk send", "At a mailbox, open Bulk send and right-click or drag in stacks from your bags. Enter a recipient and check the queue postage. Send the first letter, then click Continue for each batch of up to 12 stacks."},
+    }
+    local guide = CreateFrame("Frame", nil, PostAndStowWindow)
+    guide:Hide()
+    guide:SetSize(350, 184)
+    guide:SetPoint("CENTER", PostAndStowWindow)
+    guide:SetClampedToScreen(true)
+    guide:SetFrameStrata("FULLSCREEN_DIALOG")
+    guide:EnableMouse(true)
+    addon.SkinPopup(guide)
+    local title = label(guide, "", 14, -14)
+    local body = label(guide, "", 14, -45)
+    body:SetPoint("TOPRIGHT", guide, "TOPRIGHT", -14, -45)
+    body:SetJustifyH("LEFT")
+    body:SetWordWrap(true)
+    local skip = button(guide, "Close", 64)
+    skip:SetPoint("BOTTOMLEFT", 12, 12)
+    local nextStep = button(guide, "Next", 70)
+    nextStep:SetPoint("BOTTOMRIGHT", -12, 12)
+    local previous = button(guide, "Back", 64)
+    previous:SetPoint("RIGHT", nextStep, "LEFT", -5, 0)
+    local current
+    local function showStep(index)
+        current = index
+        title:SetText(("Tutorial %d/%d   %s"):format(index, #steps, steps[index][1]))
+        body:SetText(steps[index][2])
+        previous:SetEnabled(index > 1)
+        nextStep.label:SetText(index == #steps and "Done" or "Next")
+        guide:Show()
+    end
+    previous:SetScript("OnClick", function() showStep(current - 1) end)
+    nextStep:SetScript("OnClick", function()
+        if current == #steps then guide:Hide() else showStep(current + 1) end
+    end)
+    skip:SetScript("OnClick", function() guide:Hide() end)
+    replay:SetScript("OnClick", function()
+        namesPanel:Hide()
+        showStep(1)
+    end)
+    PostAndStowWindow:HookScript("OnShow", function()
+        if PostAndStowDB and not PostAndStowDB.tutorialSeen then
+            showStep(1)
+            PostAndStowDB.tutorialSeen = true
+        end
+    end)
+    PostAndStowWindow:HookScript("OnHide", function() guide:Hide() end)
+end
+
 local function showNames(selecting)
     choosing, listPage = selecting, 1
-    namesPanel:SetHeight(selecting and 282 or 376)
+    namesPanel:SetHeight(selecting and 282 or 404)
     back:ClearAllPoints()
     back:SetPoint("TOPLEFT", 12, -250)
     openPref:SetShown(not selecting)
     closePref:SetShown(not selecting)
+    replay:SetShown(not selecting)
     combinePref:SetShown(not selecting)
     if not selecting then
         rebuildContacts()
