@@ -5,8 +5,8 @@
 ## X-Website: https://7ni.ne
 ## X-Email: gm@7ni.ne
 ## X-License: MIT
-## Version: 1.2
-## SavedVariables: MailBankDB
+## Version: 1.2.1
+## SavedVariables: PostAndStowDB
 ## OptionalDeps: Baganator
 
 Inventory.lua

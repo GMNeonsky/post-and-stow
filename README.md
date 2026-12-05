@@ -6,10 +6,10 @@ Search saved mail, bags, and banks across characters, collect matching attachmen
 
 ## Installation
 
-Copy the `MailBank` directory into `World of Warcraft/_forever_/Interface/AddOns/`. The folder name preserves compatibility with existing saved inventories and settings. Open the window with `/postandstow` or `/mailbank`.
+Copy the `PostAndStow` directory into `World of Warcraft/_forever_/Interface/AddOns/`. Open the window with `/postandstow`.
 
 ## Support and credits
 
 [Report an issue](https://github.com/GMNeonsky/post-and-stow/issues) · [7ni.ne](https://7ni.ne) · gm@7ni.ne
 
-Based on the original Mail Bank by kopfik, with Bankbox UI inspiration by Siz. See the [MIT license](LICENSE).
+Original implementation by kopfik, with Bankbox UI inspiration by Siz. See the [MIT license](LICENSE).

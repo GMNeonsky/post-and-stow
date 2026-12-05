@@ -1,6 +1,6 @@
 local _, addon = ...
 -- Each click sends at most one letter. The queue is local to this mailbox visit.
-local panel = CreateFrame("Frame", nil, MailBankWindow)
+local panel = CreateFrame("Frame", nil, PostAndStowWindow)
 panel:SetSize(390, 365)
 panel:SetPoint("CENTER", UIParent)
 panel:SetFrameStrata("DIALOG")
@@ -34,8 +34,8 @@ local function field(parent)
     return box
 end
 addon.SkinPopup(panel)
-local open = button(MailBankWindow, "Bulk send", 80)
-open:SetPoint("TOPLEFT", MailBankWindow, "BOTTOMLEFT", 0, -2)
+local open = button(PostAndStowWindow, "Bulk send", 80)
+open:SetPoint("TOPLEFT", PostAndStowWindow, "BOTTOMLEFT", 0, -2)
 label(panel, "Bulk send", 12, -12)
 label(panel, "To", 12, -47)
 local recipient = field(panel)
@@ -59,13 +59,13 @@ close:SetPoint("TOPRIGHT", -6, -5)
 
 local queue, cells = {}, {}
 local page, pending, sent, target = 1, nil, 0, nil
-local settings = button(MailBankWindow, "Settings", 72)
-settings:SetPoint("RIGHT", MailBankCategoryView, "LEFT", -3, 0)
-settings:SetFrameLevel(MailBankTitleBar:GetFrameLevel() + 1)
+local settings = button(PostAndStowWindow, "Settings", 72)
+settings:SetPoint("RIGHT", PostAndStowCategoryView, "LEFT", -3, 0)
+settings:SetFrameLevel(PostAndStowTitleBar:GetFrameLevel() + 1)
 local favorites = button(panel, "Favorites", 84)
 favorites:SetPoint("LEFT", recipient, "RIGHT", 12, 0)
 
-local namesPanel = CreateFrame("Frame", nil, MailBankWindow)
+local namesPanel = CreateFrame("Frame", nil, PostAndStowWindow)
 namesPanel:SetSize(340, 282)
 namesPanel:SetPoint("CENTER", UIParent)
 namesPanel:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -97,7 +97,7 @@ local rows, listPage, choosing = {}, 1, false
 local function refreshNames()
     local names = {}
     local me = addon.playerName and addon.playerName:lower()
-    for _, value in pairs(MailBankDB.returnSenders or {}) do
+    for _, value in pairs(PostAndStowDB.returnSenders or {}) do
         local targetName = choosing and Ambiguate and Ambiguate(value, "mail") or value
         if not choosing or targetName:lower() ~= me then names[#names+1] = value end
     end
@@ -131,7 +131,7 @@ for i = 1, 5 do
             if not target and not pending then recipient:SetText(row.name) end
             namesPanel:Hide()
         else
-            SlashCmdList.MAILBANK("returns remove " .. row.name)
+            SlashCmdList.POSTANDSTOW("returns remove " .. row.name)
             refreshNames()
         end
     end)
@@ -140,7 +140,7 @@ end
 local function addName()
     local name = strtrim(nameBox:GetText())
     if name == "" then return end
-    SlashCmdList.MAILBANK("returns add " .. name)
+    SlashCmdList.POSTANDSTOW("returns add " .. name)
     nameBox:SetText("")
     refreshNames()
 end
@@ -165,10 +165,10 @@ local function preference(key, caption, y)
     tick:SetAllPoints(box)
     tick:SetTexture("Interface\\Buttons\\UI-CheckBox-Check")
     tick:SetVertexColor(1, 1, 1)
-    b:SetScript("OnShow", function() tick:SetShown(MailBankDB[key]) end)
+    b:SetScript("OnShow", function() tick:SetShown(PostAndStowDB[key]) end)
     b:SetScript("OnClick", function()
-        MailBankDB[key] = not MailBankDB[key]
-        tick:SetShown(MailBankDB[key])
+        PostAndStowDB[key] = not PostAndStowDB[key]
+        tick:SetShown(PostAndStowDB[key])
         if key == "combineMail" then addon.RefreshMailView() end
     end)
     return b
@@ -193,7 +193,7 @@ local function remember(name, origin)
 end
 local function rebuildContacts()
     wipe(contacts)
-    for _, records in ipairs({MailBankDB.chars, MailBankDB.inventories}) do
+    for _, records in ipairs({PostAndStowDB.chars, PostAndStowDB.inventories}) do
         for key in pairs(records) do remember(key:match("^(.-)%-") or key, "Alt") end
     end
     local function contact(name, origin)
@@ -281,7 +281,7 @@ local function showNames(selecting)
 end
 settings:SetScript("OnClick", function() showNames(false) end)
 favorites:SetScript("OnClick", function() if not target and not pending then showNames(true) end end)
-MailBankWindow:HookScript("OnHide", function() namesPanel:Hide() end)
+PostAndStowWindow:HookScript("OnHide", function() namesPanel:Hide() end)
 panel:HookScript("OnHide", function() if choosing then namesPanel:Hide() end end)
 
 local function info(bag, slot)
@@ -496,7 +496,7 @@ local function splitIntoStacks(request, size)
     step()
 end
 
-local chooseSplitSize = addon.MakeConfirmation(UIParent, "MailBankBagSplitSize", "Split stack", splitIntoStacks, true)
+local chooseSplitSize = addon.MakeConfirmation(UIParent, "PostAndStowBagSplitSize", "Split stack", splitIntoStacks, true)
 local function requestSplit(button)
     if splitting or pending or InCombatLockdown() or GetCursorInfo() then return end
     local bag = button.GetBagID and button:GetBagID() or button:GetParent():GetID()
@@ -646,7 +646,7 @@ local function sendConfirmed(request)
     SendMail(target, "Post & Stow (" .. (sent+1) .. ")", "")
 end
 
-local confirmBatch = addon.MakeConfirmation(panel, "MailBankSendConfirmation", "Send", sendConfirmed)
+local confirmBatch = addon.MakeConfirmation(panel, "PostAndStowSendConfirmation", "Send", sendConfirmed)
 send:SetScript("OnClick", function()
     if pending or #queue == 0 or not panel:IsVisible() or not MailFrame:IsShown() then return end
     local name = strtrim(recipient:GetText())

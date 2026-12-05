@@ -1,10 +1,10 @@
 -- Post & Stow for WoW Forever
 -- Maintained by GM / 7ni.ne | https://7ni.ne | gm@7ni.ne
--- Original Mail Bank by kopfik. Bankbox UI inspiration by Siz. MIT license.
+-- Original implementation by kopfik. Bankbox UI inspiration by Siz. MIT license.
 
 local COLS_MIN, COLS_MAX = 8, 16   -- items per row: starts at 8, widens up to 16 when 12 rows are not enough
 local ROWS_MIN, ROWS_MAX = 4, 12   -- rows shown: at least 4, at most 12 (more = scrolling)
-local DEFAULT_SIZE = 42            -- item button size; /mailbank size N changes it
+local DEFAULT_SIZE = 42            -- item button size; /postandstow size N changes it
 local SIZE, GAP = DEFAULT_SIZE, 4
 local EXPIRY_DAYS = 3              -- outline and countdown during the last 72 hours
 local MAX_ATTACH = ATTACHMENTS_MAX_RECEIVE or 16
@@ -62,7 +62,7 @@ end
 
 -- Character names use class colours, with ruleset and faction in the picker.
 local function CharLabel(name, long)
-	local d = (name == charKey) and MyDetails() or MailBankDB.chars[name] or (MailBankDB.inventories and MailBankDB.inventories[name]) or {}
+	local d = (name == charKey) and MyDetails() or PostAndStowDB.chars[name] or (PostAndStowDB.inventories and PostAndStowDB.inventories[name]) or {}
 	local text = name:match("^[^-]+") or name
 	local color = d.class and (CUSTOM_CLASS_COLORS or RAID_CLASS_COLORS)[d.class]
 	if color and color.colorStr then text = "|c" .. color.colorStr .. text .. "|r" end
@@ -86,7 +86,7 @@ end
 ---------------------------------------------------------------------------
 -- WINDOW
 ---------------------------------------------------------------------------
-local window = CreateFrame("Frame", "MailBankWindow", UIParent)
+local window = CreateFrame("Frame", "PostAndStowWindow", UIParent)
 window:Hide()
 window:SetToplevel(true)
 window:EnableMouse(true)
@@ -130,7 +130,7 @@ end
 -- Original pictograms share one power-of-two atlas; inset UVs prevent edge bleed.
 local function Glyph(texture, index)
 	local x, y = index % 8 * 64, math.floor(index / 8) * 64
-	texture:SetTexture("Interface\\AddOns\\MailBank\\PostAndStowGlyphs")
+	texture:SetTexture("Interface\\AddOns\\PostAndStow\\PostAndStowGlyphs")
 	texture:SetTexCoord((x + 1) / 512, (x + 63) / 512, (y + 1) / 256, (y + 63) / 256)
 end
 
@@ -218,7 +218,7 @@ accent:SetHeight(2)
 local title = window:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 title:SetTextColor(0.94, 0.96, 0.93)
 title:SetText("Post & Stow")
-local close = Control("MailBankClose", window, "")
+local close = Control("PostAndStowClose", window, "")
 close:SetSize(24, 23)
 close:SetPoint("TOPRIGHT", -10, -10)
 ControlGlyph(close, 25, 16)
@@ -228,13 +228,13 @@ end)
 
 local modeButtons = {}
 for i, mode in ipairs({ "category", "mail" }) do
-	local b = Control(i == 1 and "MailBankCategoryView" or "MailBankMailView", window, i == 1 and "Category" or "Mail")
+	local b = Control(i == 1 and "PostAndStowCategoryView" or "PostAndStowMailView", window, i == 1 and "Category" or "Mail")
 	b:SetSize(i == 1 and 72 or 48, 23)
 	b:SetPoint("TOPRIGHT", i == 1 and -90 or -40, -10)
 	modeButtons[mode] = b
 end
 
-local charDropDown = Control("MailBankCharDropDown", window, "")
+local charDropDown = Control("PostAndStowCharDropDown", window, "")
 charDropDown:SetSize(160, 25)
 charDropDown:SetPoint("TOPLEFT", 16, -42)
 charDropDown.label:ClearAllPoints()
@@ -247,9 +247,9 @@ arrow:SetPoint("RIGHT", -5, 0)
 arrow:SetSize(12, 12)
 Glyph(arrow, 26)
 
-local search = CreateFrame("EditBox", "MailBankSearch", window)
+local search = CreateFrame("EditBox", "PostAndStowSearch", window)
 search:SetPoint("TOPLEFT", charDropDown, "TOPRIGHT", 8, 0)
-local allChars = Control("MailBankSearchAllCharacters", window, "")
+local allChars = Control("PostAndStowSearchAllCharacters", window, "")
 allChars:SetPoint("RIGHT", window, "TOPRIGHT", -16, -54)
 allChars:SetSize(22, 22)
 local outline = PanelFill(allChars, "BORDER", .63, .22, .25)
@@ -285,7 +285,7 @@ underline:SetHeight(1)
 local hint = search:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
 hint:SetPoint("LEFT", 9, 0)
 hint:SetText("Search")
-local clear = Control("MailBankClearSearch", search, "")
+local clear = Control("PostAndStowClearSearch", search, "")
 ControlGlyph(clear, 25, 12)
 clear:SetSize(20, 21)
 clear:SetPoint("RIGHT", -2, 0)
@@ -310,7 +310,7 @@ statusText:SetPoint("RIGHT", window, "RIGHT", -16, 0)
 statusText:SetJustifyH("RIGHT")
 statusText:SetTextColor(0.80, 0.80, 0.80)
 
-local coins = CreateFrame("Button", "MailBankCollectCoins", window)
+local coins = CreateFrame("Button", "PostAndStowCollectCoins", window)
 coins:SetSize(122, 26)
 coins:SetPoint("BOTTOMRIGHT", -12, 8)
 local coinFill = PanelFill(coins, "BACKGROUND", 0.32, 0.25, 0.12)
@@ -328,11 +328,11 @@ coins:SetScript("OnEnter", function(self)
 end)
 coins:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-local scroll = CreateFrame("ScrollFrame", "MailBankScroll", window)
+local scroll = CreateFrame("ScrollFrame", "PostAndStowScroll", window)
 local content = CreateFrame("Frame", nil, scroll)
 scroll:SetScrollChild(content)
 
-local scrollBar = CreateFrame("Slider", "MailBankScrollBar", window)
+local scrollBar = CreateFrame("Slider", "PostAndStowScrollBar", window)
 scrollBar:SetOrientation("VERTICAL")
 scrollBar:EnableMouse(true)
 scrollBar:SetWidth(12)
@@ -384,9 +384,9 @@ local draggedPosition
 local function Anchor()
 	if draggedPosition then return end
 	window:ClearAllPoints()
-	tDeleteItem(UISpecialFrames, "MailBankWindow")
-	if not atMailbox then table.insert(UISpecialFrames, "MailBankWindow") end
-	local pos = MailBankDB[atMailbox and "mailboxPos" or "pos"]
+	tDeleteItem(UISpecialFrames, "PostAndStowWindow")
+	if not atMailbox then table.insert(UISpecialFrames, "PostAndStowWindow") end
+	local pos = PostAndStowDB[atMailbox and "mailboxPos" or "pos"]
 	if pos then
 		window:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
 	elseif atMailbox then
@@ -399,7 +399,7 @@ end
 
 window:SetMovable(true)
 window:SetClampedToScreen(true)
-local dragHandle = CreateFrame("Frame", "MailBankTitleBar", window)
+local dragHandle = CreateFrame("Frame", "PostAndStowTitleBar", window)
 dragHandle:SetPoint("TOPLEFT", 4, -3)
 dragHandle:SetPoint("BOTTOMRIGHT", modeButtons.category, "BOTTOMLEFT", -4, -4)
 dragHandle:EnableMouse(true)
@@ -416,7 +416,7 @@ local function FinishDrag()
 	if x and y then
 		y = y - UIParent:GetTop()
 		x = x - UIParent:GetLeft()
-		MailBankDB[draggedPosition] = { "TOPLEFT", "TOPLEFT", x, y }
+		PostAndStowDB[draggedPosition] = { "TOPLEFT", "TOPLEFT", x, y }
 		window:ClearAllPoints()
 		window:SetPoint("TOPLEFT", UIParent, "TOPLEFT", x, y)
 	end
@@ -440,13 +440,13 @@ local function Scan(forceMail)
 	legacySnapshot = false
 	totalMoney = 0
 	if source and not forceMail then
-		local record = MailBankDB.inventories[viewing or charKey]
+		local record = PostAndStowDB.inventories[viewing or charKey]
 		local snapshot = record and record[source]
 		for i, item in ipairs(snapshot and snapshot.items or {}) do slots[i] = item end
 		return
 	end
 	if viewing or not atMailbox then
-		local saved = MailBankDB.chars[viewing or charKey]
+		local saved = PostAndStowDB.chars[viewing or charKey]
 		local age = saved and math.max(0, time() - saved.time) / 86400 or 0
 		for i, letter in ipairs(saved and saved.letters or {}) do
 			letters[i] = { subject = letter.subject, sender = letter.sender, money = letter.money,
@@ -486,7 +486,7 @@ local function Scan(forceMail)
 		end
 	end
 	-- remember it, so that other characters can look at it
-	if inboxLoaded and charKey and MailBankDB then
+	if inboxLoaded and charKey and PostAndStowDB then
 		local items = {}
 		for i, slot in ipairs(slots) do
 			items[i] = { mail = slot.mail, itemID = slot.itemID, name = slot.name, link = slot.link, texture = slot.texture,
@@ -497,7 +497,7 @@ local function Scan(forceMail)
 		saved.time, saved.money, saved.items = time(), totalMoney, items
 		saved.letters = {}
 		for i, letter in ipairs(letters) do saved.letters[i] = letter end
-		MailBankDB.chars[charKey] = saved
+		PostAndStowDB.chars[charKey] = saved
 	end
 end
 
@@ -863,13 +863,13 @@ local function SenderKey(name)
 end
 
 local function ApprovedSender(name)
-	return name and MailBankDB and MailBankDB.returnSenders and MailBankDB.returnSenders[SenderKey(name)]
+	return name and PostAndStowDB and PostAndStowDB.returnSenders and PostAndStowDB.returnSenders[SenderKey(name)]
 end
 
 local function ManageReturnSenders(args)
 	local action, name = args:match("^(%S*)%s*(.-)%s*$")
-	local senders = MailBankDB.returnSenders or {}
-	MailBankDB.returnSenders = senders
+	local senders = PostAndStowDB.returnSenders or {}
+	PostAndStowDB.returnSenders = senders
 	if action == "" or action == "list" then
 		local names = {}
 		for _, value in pairs(senders) do names[#names + 1] = value end
@@ -882,7 +882,7 @@ local function ManageReturnSenders(args)
 		senders[SenderKey(name)] = nil
 		print("Post & Stow: Returns disabled for " .. name)
 	else
-		print("Use /mailbank returns add NAME, remove NAME, or list.")
+		print("Use /postandstow returns add NAME, remove NAME, or list.")
 	end
 end
 
@@ -896,7 +896,7 @@ local function Returnable(slot)
 	return sender, subject
 end
 
-local confirmReturn = addon.MakeConfirmation(window, "MailBankReturnConfirmation", "Return", function(data)
+local confirmReturn = addon.MakeConfirmation(window, "PostAndStowReturnConfirmation", "Return", function(data)
 	local sender, subject = Returnable(data.slot)
 	if sender and sender == data.sender and subject == data.subject and letters[data.slot.mail] == data.letter then
 		busy = 1
@@ -908,12 +908,12 @@ end)
 
 local function StartCombined(request, count)
 	if not atMailbox or viewing or source or not inboxLoaded or busy > 0 or takeAll or coinRun
-		or MailPending() or not MailBankDB.combineMail
+		or MailPending() or not PostAndStowDB.combineMail
 		or not window:IsShown() or cells[request.index] ~= request.first then return end
 	takeAll = { remaining = count or request.max, allowed = request.allowed }
 	ContinueTakeAll()
 end
-local chooseCombined = addon.MakeConfirmation(window, "MailBankTakeQuantity", "Take", StartCombined, true)
+local chooseCombined = addon.MakeConfirmation(window, "PostAndStowTakeQuantity", "Take", StartCombined, true)
 
 local function OnClick(self, mouseButton)
 	local slot = self.slot
@@ -944,7 +944,7 @@ local function OnClick(self, mouseButton)
 				{ slot = slot, sender = sender, subject = subject, letter = letters[slot.mail] })
 		else
 			if not ApprovedSender(slot.sender) then
-				print("Post & Stow: Sender is outside your return list. Use /mailbank returns add NAME to allow returns.")
+				print("Post & Stow: Sender is outside your return list. Use /postandstow returns add NAME to allow returns.")
 				return
 			end
 			print("Post & Stow: Return requires a returnable player letter with only this stack and no money or C.O.D.")
@@ -1016,7 +1016,7 @@ end
 local function GetButton(i)
 	local b = buttons[i]
 	if b then return b end
-	b = CreateFrame("Button", "MailBankItem" .. i, content)
+	b = CreateFrame("Button", "PostAndStowItem" .. i, content)
 	addon.StyleSlot(b)
 	b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	b:SetScript("OnClick", OnClick)
@@ -1051,7 +1051,7 @@ end
 
 local function GroupHeading(index)
 	if headings[index] then return headings[index] end
-	local h = Control("MailBankHeading" .. index, content, "")
+	local h = Control("PostAndStowHeading" .. index, content, "")
 	h.fill:SetColorTexture(1, 1, 1, 0.06)
 	h.label:ClearAllPoints()
 	h.label:SetPoint("TOPLEFT", 19, -4)
@@ -1063,7 +1063,7 @@ local function GroupHeading(index)
 	h.mark:SetPoint("TOPLEFT", 5, -4)
 	h:SetScript("OnClick", function(self)
 		if not self.category then return end
-		local folded = MailBankDB.collapsed
+		local folded = PostAndStowDB.collapsed
 		folded[self.category] = not folded[self.category] or nil
 		Refresh()
 	end)
@@ -1169,7 +1169,7 @@ end
 
 local function DrawMailStack(combined, index, used, position, y)
 	local slot = cells[index]
-	local key = MailBankDB.combineMail and not source and not slot.cod and not slot.isGM and slot.link
+	local key = PostAndStowDB.combineMail and not source and not slot.cod and not slot.isGM and slot.link
 	local pile = key and combined[key]
 	if pile then
 		pile.indices[#pile.indices+1] = index
@@ -1211,7 +1211,7 @@ empty:SetTextColor(0.75, 0.75, 0.75)
 
 local function DrawAccountResults()
 	local names, seen = {}, {}
-	for _, records in ipairs({MailBankDB.chars, MailBankDB.inventories}) do
+	for _, records in ipairs({PostAndStowDB.chars, PostAndStowDB.inventories}) do
 		for name in pairs(records) do
 			if not seen[name] then names[#names+1] = name; seen[name] = true end
 		end
@@ -1219,9 +1219,9 @@ local function DrawAccountResults()
 	table.sort(names)
 	local used, titles, y = 0, 0, 0
 	for _, owner in ipairs(names) do
-		local inv = MailBankDB.inventories[owner] or {}
+		local inv = PostAndStowDB.inventories[owner] or {}
 		for _, location in ipairs({"Bags", "Bank", "Mail"}) do
-			local record = location == "Mail" and MailBankDB.chars[owner] or inv[location]
+			local record = location == "Mail" and PostAndStowDB.chars[owner] or inv[location]
 			local count = 0
 			for _, item in ipairs(record and record.items or {}) do
 				if Matches(item) then
@@ -1254,7 +1254,7 @@ end
 function Refresh()
 	if not window:IsShown() then return end
 	local n = #slots
-	local layout = source and (MailBankDB.inventoryLayout or "category") or MailBankDB.viewMode
+	local layout = source and (PostAndStowDB.inventoryLayout or "category") or PostAndStowDB.viewMode
 	local mailView = layout == "mail"
 	modeButtons.mail.label:SetText(source and "Grid" or "Mail")
 	title:SetText("Post & Stow")
@@ -1269,8 +1269,8 @@ function Refresh()
 		b.fill:SetColorTexture(0.60, 0.09, 0.12, active and 0.62 or 0.18)
 		b.label:SetTextColor(active and 1 or 0.78, active and 1 or 0.78, active and 1 or 0.78)
 	end
-	local accountSearch = MailBankDB.searchAllCharacters and filter ~= ""
-	tick:SetShown(not not MailBankDB.searchAllCharacters)
+	local accountSearch = PostAndStowDB.searchAllCharacters and filter ~= ""
+	tick:SetShown(not not PostAndStowDB.searchAllCharacters)
 	local y, used, titles, urgentMail = 0, 0, 0, {}
 	if not accountSearch then y, used, titles, urgentMail = RenderUrgent() end
 	local matching = used
@@ -1295,7 +1295,7 @@ function Refresh()
 			if hits > 0 then
 				titles = titles + 1
 				local h = GroupHeading(titles)
-				local collapsed = MailBankDB.collapsed[group.label]
+				local collapsed = PostAndStowDB.collapsed[group.label]
 				local quantity = (filter ~= "" and hits .. "/" or "") .. live
 				local label = group.label .. "  |cffafbab6" .. quantity .. "|r"
 				if urgent > 0 then label = label .. "   |cffff766b" .. urgent .. " expiring|r" end
@@ -1330,14 +1330,14 @@ function Refresh()
 		headings[i]:Hide()
 	end
 	Layout(gridCols, y)
-	local saved = (viewing or not atMailbox) and MailBankDB.chars[viewing or charKey]
+	local saved = (viewing or not atMailbox) and PostAndStowDB.chars[viewing or charKey]
 	local message
 	if not atMailbox and not saved then message = "Open this character's mailbox once to save its inbox."
 	elseif atMailbox and not viewing and not inboxLoaded then message = "Loading inbox..."
 	elseif filter ~= "" and (n > 0 or #letters > 0) then message = "No matching items"
 	elseif mailView and legacySnapshot then message = "Visit this character's mailbox to refresh the saved mail."
 	else message = mailView and "No mail" or "No item attachments" end
-	local record = source and MailBankDB.inventories[viewing or charKey]
+	local record = source and PostAndStowDB.inventories[viewing or charKey]
 	local snapshot = record and record[source]
 	if source then
 		message = not snapshot and ("Open this character's " .. source:lower() .. " once to save its contents.")
@@ -1376,7 +1376,7 @@ function Refresh()
 end
 
 allChars:SetScript("OnClick", function()
-	MailBankDB.searchAllCharacters = not MailBankDB.searchAllCharacters
+	PostAndStowDB.searchAllCharacters = not PostAndStowDB.searchAllCharacters
 	scrollBar:SetValue(0)
 	Refresh()
 end)
@@ -1401,7 +1401,7 @@ local function View(name)
 	Refresh()
 end
 
-local picker = CreateFrame("Frame", "MailBankCharacterMenu", window)
+local picker = CreateFrame("Frame", "PostAndStowCharacterMenu", window)
 picker:Hide()
 picker:SetFrameStrata("FULLSCREEN_DIALOG")
 picker:SetPoint("TOPLEFT", charDropDown, "BOTTOMLEFT", 0, -2)
@@ -1431,7 +1431,7 @@ local function HasExpiringMail(saved, now)
 end
 
 local function PickerTooltip(row)
-	local saved = MailBankDB.chars[row.character]
+	local saved = PostAndStowDB.chars[row.character]
 	GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
 	GameTooltip:SetText(saved and saved.time and ("Mailbox last checked: " .. date("%b %d, %Y %H:%M", saved.time))
 		or "Mailbox has not been checked yet.")
@@ -1443,7 +1443,7 @@ local function DrawPicker()
 	for i = 1, visible do
 		local row = choices[i]
 		if not row then
-			row = Control("MailBankCharacterChoice" .. i, picker, "")
+			row = Control("PostAndStowCharacterChoice" .. i, picker, "")
 			row:SetPoint("TOPLEFT", 4, -4 - (i - 1) * 24)
 			row:SetPoint("TOPRIGHT", -4, -4 - (i - 1) * 24)
 			row:SetHeight(23)
@@ -1465,7 +1465,7 @@ local function DrawPicker()
 			choices[i] = row
 		end
 		row.character = names[first + i - 1]
-		local expiring = HasExpiringMail(MailBankDB.chars[row.character], time())
+		local expiring = HasExpiringMail(PostAndStowDB.chars[row.character], time())
 		row.expiring:SetShown(expiring)
 		row.label:ClearAllPoints()
 		row.label:SetPoint("LEFT", 7, 0)
@@ -1501,11 +1501,11 @@ end)
 charDropDown:SetScript("OnClick", function()
 	if picker:IsShown() then picker:Hide(); return end
 	wipe(names)
-	for name in pairs(MailBankDB.chars) do
+	for name in pairs(PostAndStowDB.chars) do
 		if name ~= charKey then names[#names + 1] = name end
 	end
-	for name in pairs(MailBankDB.inventories) do
-		if name ~= charKey and not MailBankDB.chars[name] then names[#names+1] = name end
+	for name in pairs(PostAndStowDB.inventories) do
+		if name ~= charKey and not PostAndStowDB.chars[name] then names[#names+1] = name end
 	end
 	table.sort(names)
 	table.insert(names, 1, charKey)
@@ -1519,7 +1519,7 @@ end)
 
 for mode, b in pairs(modeButtons) do
 	b:SetScript("OnClick", function()
-		if source then MailBankDB.inventoryLayout = mode else MailBankDB.viewMode = mode end
+		if source then PostAndStowDB.inventoryLayout = mode else PostAndStowDB.viewMode = mode end
 		picker:Hide()
 		scrollBar:SetValue(0)
 		Refresh()
@@ -1567,11 +1567,11 @@ for i, kind in ipairs({"Bags", "Bank"}) do
 end
 
 function inventory.save(kind)
-	if not charKey or not MailBankDB or not MailBankDB.inventories then return end
+	if not charKey or not PostAndStowDB or not PostAndStowDB.inventories then return end
 	local snapshot = inventory.capture(kind)
 	if not snapshot then return end
-	local record = MailBankDB.inventories[charKey] or MyDetails()
-	MailBankDB.inventories[charKey] = record
+	local record = PostAndStowDB.inventories[charKey] or MyDetails()
+	PostAndStowDB.inventories[charKey] = record
 	record[kind] = snapshot
 	if source == kind and not viewing and window:IsShown() then Scan(); Arrange(); Refresh() end
 end
@@ -1592,7 +1592,7 @@ window:SetScript("OnHide", function()
 	coinRun, coinStatus, takeAll = nil, nil, nil
 end)
 
--- shows / hides the window (the tab, the Baganator button and /mailbank)
+-- shows / hides the window (the tab, the Baganator button and /postandstow)
 local function Toggle()
 	local open = not window:IsShown()
 	window:SetShown(open)
@@ -1606,7 +1606,7 @@ local bagButton
 local function MakeBaganatorButton()
 	if bagButton or not (Baganator and Baganator.API and Baganator.API.RegisterRegion) then return end
 	-- same template as Baganator's own buttons at the top of the bag window
-	bagButton = CreateFrame("Button", "MailBankBaganatorButton", UIParent, "BaganatorTooltipIconButtonTemplate")
+	bagButton = CreateFrame("Button", "PostAndStowBaganatorButton", UIParent, "BaganatorTooltipIconButtonTemplate")
 	bagButton.tooltipHeader = "Post & Stow"
 	bagButton.tooltipText = "Items in your mailbox"
 	bagButton.Icon = bagButton:CreateTexture(nil, "ARTWORK")
@@ -1617,17 +1617,17 @@ local function MakeBaganatorButton()
 	-- Baganator moves the button into its window; keep it above the window's border like its own buttons
 	hooksecurefunc(bagButton, "SetParent", function(self) self:SetFrameLevel(700) end)
 	if Baganator.Skins and Baganator.Skins.AddFrame then
-		Baganator.Skins.AddFrame("IconButton", bagButton, { "mailBank" }) -- follows Baganator's skin
+		Baganator.Skins.AddFrame("IconButton", bagButton, { "postAndStow" }) -- follows Baganator's skin
 	end
 	-- "bottom_left" = the row of buttons at the bottom left (Baganator 864 no longer shows "top_left" regions)
-	Baganator.API.RegisterRegion("Post & Stow", "MailBank", "backpack", "bottom_left", bagButton)
+	Baganator.API.RegisterRegion("Post & Stow", "PostAndStow", "backpack", "bottom_left", bagButton)
 	-- choosing a character in Baganator's "All Characters" list shows that character's inbox here too (only while open)
 	if Baganator.CallbackRegistry then
 		Baganator.CallbackRegistry:RegisterCallback("CharacterSelect", function(_, character)
 			if not window:IsShown() or type(character) ~= "string" then return end
 			local who = character:match("^[^-]+") -- "Name Surname", without the realm (Baganator writes it differently)
 			if who == charKey:match("^[^-]+") then View(charKey) return end
-			for name in pairs(MailBankDB.chars) do
+			for name in pairs(PostAndStowDB.chars) do
 				if name:match("^[^-]+") == who then View(name) return end
 			end
 			View(who .. "-" .. (GetRealmName() or "")) -- not remembered: shows an empty inbox with a note
@@ -1642,7 +1642,7 @@ end
 local tab
 local function MakeTab()
 	if tab or not MailFrame or not MailFrameTab2 then return end
-	tab = Control("MailBankTab", MailFrame, "Post & Stow")
+	tab = Control("PostAndStowTab", MailFrame, "Post & Stow")
 	tab:SetSize(114, 25)
 	tab:SetPoint("LEFT", MailFrameTab2, "RIGHT", 4, 0)
 	local icon = ControlGlyph(tab, 24, 15)
@@ -1693,11 +1693,11 @@ for _, name in ipairs({ "ERR_INV_FULL", "ERR_ITEM_MAX_COUNT", "ERR_MAIL_DATABASE
 end
 events:SetScript("OnEvent", function(self, event, arg1, ...)
 	if event == "ADDON_LOADED" then
-		if arg1 == "MailBank" then
-			MailBankDB = MailBankDB or {}
-			if MailBankDB.openWithMailbox == nil then MailBankDB.openWithMailbox = not MailBankDB.closed end
-			if MailBankDB.closeWithMailbox == nil then MailBankDB.closeWithMailbox = true end
-			MailBankDB.chars = MailBankDB.chars or {} -- "Name-Realm" -> { time, money, items } as last seen in its mailbox
+		if arg1 == "PostAndStow" then
+			PostAndStowDB = PostAndStowDB or {}
+			if PostAndStowDB.openWithMailbox == nil then PostAndStowDB.openWithMailbox = not PostAndStowDB.closed end
+			if PostAndStowDB.closeWithMailbox == nil then PostAndStowDB.closeWithMailbox = true end
+			PostAndStowDB.chars = PostAndStowDB.chars or {} -- "Name-Realm" -> { time, money, items } as last seen in its mailbox
 			local name, surname = UnitName("player")
 			local sep = Constants and Constants.CharacterNameSeparatorConsts and Constants.CharacterNameSeparatorConsts.CHARACTERNAME_SURNAME_SEPARATOR or " "
 			local fullName = (surname and surname ~= "") and (name .. sep .. surname) or name
@@ -1707,18 +1707,18 @@ events:SetScript("OnEvent", function(self, event, arg1, ...)
 			if realm == "" then
 				-- since the game update of 2026-11-22 the realm name is empty: take the remembered inbox
 				-- with the same name and surname (whatever realm it was saved with)
-				for key in pairs(MailBankDB.chars) do
+				for key in pairs(PostAndStowDB.chars) do
 					if key:sub(1, #fullName + 1) == fullName .. "-" and key ~= fullName .. "-" then charKey = key break end
 				end
-				if charKey ~= fullName .. "-" then MailBankDB.chars[fullName .. "-"] = nil end -- a copy saved without the realm
+				if charKey ~= fullName .. "-" then PostAndStowDB.chars[fullName .. "-"] = nil end -- a copy saved without the realm
 			else
 				-- older versions remembered the inbox under the first name only; drop that (saved again at the next mailbox)
 				local old = name .. "-" .. realm
-				if old ~= charKey then MailBankDB.chars[old] = nil end
+				if old ~= charKey then PostAndStowDB.chars[old] = nil end
 			end
-			MailBankDB.inventories = MailBankDB.inventories or {}
-			MailBankDB.collapsed = MailBankDB.collapsed or {}
-			SIZE = MailBankDB.size or DEFAULT_SIZE
+			PostAndStowDB.inventories = PostAndStowDB.inventories or {}
+			PostAndStowDB.collapsed = PostAndStowDB.collapsed or {}
+			SIZE = PostAndStowDB.size or DEFAULT_SIZE
 			MakeBaganatorButton() -- Baganator is loaded before this addon (OptionalDeps in the .toc)
 		end
 		MakeTab() -- the mailbox may load before or after this addon
@@ -1738,13 +1738,13 @@ events:SetScript("OnEvent", function(self, event, arg1, ...)
 		if window:IsShown() then
 			Anchor()
 			View(viewing or charKey)
-		elseif MailBankDB.openWithMailbox then
+		elseif PostAndStowDB.openWithMailbox then
 			window:Show()
 		end
 	elseif event == "MAIL_CLOSED" then
 		atMailbox, inboxLoaded = false, false
 		busy, takeAll, coinRun, coinStatus = 0, nil, nil, nil
-		if MailBankDB.closeWithMailbox then
+		if PostAndStowDB.closeWithMailbox then
 			window:Hide()
 		elseif window:IsShown() then
 			Anchor()
@@ -1790,9 +1790,8 @@ events:SetScript("OnEvent", function(self, event, arg1, ...)
 	end
 end)
 
-SLASH_MAILBANK2 = "/postandstow"
-SLASH_MAILBANK1 = "/mailbank"
-SlashCmdList.MAILBANK = function(msg)
+SLASH_POSTANDSTOW1 = "/postandstow"
+SlashCmdList.POSTANDSTOW = function(msg)
 	local command, args = strtrim(msg or ""):match("^(%S*)%s*(.*)$")
 	if command:lower() == "returns" then
 		ManageReturnSenders(args)
@@ -1820,7 +1819,7 @@ SlashCmdList.MAILBANK = function(msg)
 	if (msg or ""):match("^%s*forget") then
 		if viewing then
 			local name = viewing
-			MailBankDB.chars[name] = nil
+			PostAndStowDB.chars[name] = nil
 			View(charKey)
 			print("Post & Stow: forgot the remembered inbox of " .. name)
 		else
@@ -1835,13 +1834,13 @@ SlashCmdList.MAILBANK = function(msg)
 	local size = tonumber((msg or ""):match("^%s*size%s+(%d+)"))
 	if size and size >= 24 and size <= 80 then
 		SIZE = size
-		MailBankDB.size = size
+		PostAndStowDB.size = size
 		if window:IsShown() then Anchor() Refresh() end
 		print("Post & Stow: icon size " .. size)
 	else
-		print("Post & Stow: /mailbank   opens / closes the window (away from a mailbox: view only)")
-		print("Post & Stow: /mailbank size N   (24-80, now " .. SIZE .. ", default " .. DEFAULT_SIZE .. ")")
-		print("Post & Stow: /mailbank forget   forgets the remembered inbox of the character chosen in the drop-down")
+		print("Post & Stow: /postandstow   opens / closes the window (away from a mailbox: view only)")
+		print("Post & Stow: /postandstow size N   (24-80, now " .. SIZE .. ", default " .. DEFAULT_SIZE .. ")")
+		print("Post & Stow: /postandstow forget   forgets the remembered inbox of the character chosen in the drop-down")
 	end
 end
 
@@ -1854,8 +1853,8 @@ end
 -- The version is "## Version" in the .toc: raise it with every release.
 ---------------------------------------------------------------------------
 do
-	local ADDON_NAME, TITLE = "MailBank", "Post & Stow"
-	local PREFIX = "7niMailBank"  -- addon message prefix (at most 16 characters)
+	local ADDON_NAME, TITLE = "PostAndStow", "Post & Stow"
+	local PREFIX = "7niPostAndStow"  -- addon message prefix (at most 16 characters)
 	local WEBSITE = "https://7ni.ne"
 	local MY_VERSION = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(ADDON_NAME, "Version")) or "0"
 	local toldNewer          -- the newer version was already told in this session
