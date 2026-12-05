@@ -5,7 +5,7 @@
 ## X-Website: https://7ni.ne
 ## X-Email: gm@7ni.ne
 ## X-License: MIT
-## Version: 1.2.2
+## Version: 1.2.3
 ## SavedVariables: PostAndStowDB
 ## OptionalDeps: Baganator
 

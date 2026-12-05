@@ -1316,7 +1316,7 @@ function Refresh()
 	local layout = source and (PostAndStowDB.inventoryLayout or "category") or PostAndStowDB.viewMode
 	local mailView = layout == "mail"
 	modeButtons.mail.label:SetText(source and "Grid" or "Mail")
-	viewTitle:SetText(source == "Bags" and "Main Bags" or source or "Mail Box")
+	viewTitle:SetText(source or "Mail Box")
 	for kind, button in pairs(sourceButtons) do
 		local active = kind == source
 		button.returnIcon:SetShown(active)
@@ -1406,7 +1406,12 @@ function Refresh()
 	empty:SetShown(titles == 0 and used == 0)
 
 	local countLabel = n == 1 and " stack" or " stacks"
-	countText:SetText((filter == "" and "" or matching .. " / ") .. n .. countLabel)
+	local countSummary = (filter == "" and "" or matching .. " / ") .. n .. countLabel
+	if source and not accountSearch then
+		local free = snapshot and snapshot.freeSlots
+		countSummary = countSummary .. "   /   " .. (free and (free .. (free == 1 and " open slot" or " open slots")) or "Open slots unknown")
+	end
+	countText:SetText(countSummary)
 	if totalMoney > 0 and coinStatus == "Coins collected" then coinStatus = nil end
 	coins:SetShown(not source and not accountSearch)
 	moneyText:SetShown(not source and not accountSearch)

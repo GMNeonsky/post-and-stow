@@ -19,10 +19,11 @@ end
 function inventory.capture(kind)
     local ids = containers(kind)
     if not ids or #ids == 0 then return end
-    local items = {}
+    local items, capacity = {}, 0
     for _, bag in ipairs(ids) do
         local size = C_Container.GetContainerNumSlots(bag)
         if not size or (size == 0 and (bag == 0 or kind == "Bank")) then return end
+        capacity = capacity + size
         for slot = 1, size do
             local info = C_Container.GetContainerItemInfo(bag, slot)
             if info then
@@ -35,7 +36,7 @@ function inventory.capture(kind)
             end
         end
     end
-    return {items=items, time=time()}
+    return {items=items, freeSlots=capacity - #items, time=time()}
 end
 
 local frame = CreateFrame("Frame")
