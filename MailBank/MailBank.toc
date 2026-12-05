@@ -1,0 +1,14 @@
+## Interface: 16001
+## Title: Post & Stow
+## Author: 7ni.ne
+## Notes: Manage mail, send stacks in batches, and search saved bags and banks across characters.
+## X-Website: https://7ni.ne
+## X-Email: gm@7ni.ne
+## X-License: MIT
+## Version: 1.2
+## SavedVariables: MailBankDB
+## OptionalDeps: Baganator
+
+Inventory.lua
+MailBank.lua
+BulkSend.lua
